@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import {computed, nextTick, reactive, ref} from 'vue'
-import {ElMessage} from 'element-plus'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   buildAddonVpk,
   buildAddonZip,
@@ -11,21 +11,21 @@ import {
   loadImageFromFile,
   SAFEHOUSE_KEY,
 } from './core/build'
-import {importFromVpk} from './core/vpk-import'
-import ImageSlot from "@/ImageSlot.vue";
+import { importFromVpk } from './core/vpk-import'
+import ImageSlot from '@/ImageSlot.vue'
 import TopProgress from '@/TopProgress.vue'
+import Footer from '@/Footer.vue'
 
 interface SlotState {
-  url: string;
-  img: HTMLImageElement | null;
+  url: string
+  img: HTMLImageElement | null
   fileName: string
 }
 
 const progressActive = ref(false)
 const progressValue = ref(0)
-const loadingText = ref('正在生成，请稍候…')
 
-const emptySlot = (): SlotState => ({url: '', img: null, fileName: ''})
+const emptySlot = (): SlotState => ({ url: '', img: null, fileName: '' })
 
 const slots = reactive<Record<string, SlotState>>({})
 for (const c of CAMPAIGNS) slots[c.internal] = emptySlot()
@@ -34,12 +34,25 @@ slots[SAFEHOUSE_KEY] = emptySlot()
 
 const columns = ref(4)
 
-// ---------- 上传 ----------
+// ---------- 响应式断点检测 ----------
+const isNarrow = ref(false)
+function updateNarrow() {
+  isNarrow.value = window.innerWidth < 560
+}
+onMounted(() => {
+  updateNarrow()
+  window.addEventListener('resize', updateNarrow)
+})
+onUnmounted(() => {
+  window.removeEventListener('resize', updateNarrow)
+})
+
+// ---------- 上传与清除 ----------
 async function handleUpload(key: string, file: File) {
   try {
     const img = await loadImageFromFile(file)
     if (slots[key].url) URL.revokeObjectURL(slots[key].url)
-    slots[key] = {url: URL.createObjectURL(file), img, fileName: file.name}
+    slots[key] = { url: URL.createObjectURL(file), img, fileName: file.name }
   } catch {
     ElMessage.error('图片读取失败')
   }
@@ -69,7 +82,7 @@ async function handleVpkImport(file: File) {
     }
     for (const s of result.slots) {
       if (slots[s.key]?.url) URL.revokeObjectURL(slots[s.key].url)
-      slots[s.key] = {url: s.url, img: s.img, fileName: s.fileName}
+      slots[s.key] = { url: s.url, img: s.img, fileName: s.fileName }
     }
     if (result.addon.title) {
       addonTitle.value = result.addon.title
@@ -127,7 +140,7 @@ async function handleDialogReplace(file: File) {
   try {
     const img = await loadImageFromFile(file)
     if (slots[key].url) URL.revokeObjectURL(slots[key].url)
-    slots[key] = {url: URL.createObjectURL(file), img, fileName: file.name}
+    slots[key] = { url: URL.createObjectURL(file), img, fileName: file.name }
     ElMessage.success('已替换')
   } catch {
     ElMessage.error('图片读取失败')
@@ -147,7 +160,7 @@ async function handleAddonImageUpload(file: File) {
   try {
     const img = await loadImageFromFile(file)
     if (addonImageSlot.value.url) URL.revokeObjectURL(addonImageSlot.value.url)
-    addonImageSlot.value = {url: URL.createObjectURL(file), img, fileName: file.name}
+    addonImageSlot.value = { url: URL.createObjectURL(file), img, fileName: file.name }
   } catch {
     ElMessage.error('图片读取失败')
   }
@@ -196,7 +209,6 @@ async function buildZip() {
       ...opts,
       onProgress: (done, total) => {
         progressValue.value = Math.round((done / total) * 100)
-        loadingText.value = `正在生成 ${done} / ${total}`
       },
     })
     progressValue.value = 100
@@ -232,7 +244,6 @@ async function buildVpk() {
       ...opts,
       onProgress: (done, total) => {
         progressValue.value = Math.round((done / total) * 100)
-        loadingText.value = `正在生成 ${done} / ${total}`
       },
     })
     progressValue.value = 100
@@ -255,7 +266,7 @@ async function buildVpk() {
 </script>
 
 <template>
-  <TopProgress :active="progressActive" :progress="progressValue"/>
+  <TopProgress :active="progressActive" :progress="progressValue" />
   <div class="app">
     <h1>Loading Customizer · 客制化加载界面</h1>
 
@@ -284,7 +295,7 @@ async function buildVpk() {
       <template #header>
         <div class="row">
           <span>战役加载画面</span>
-          <el-radio-group v-model="columns" size="small">
+          <el-radio-group v-model="columns" size="small" class="columns-selector">
             <el-radio-button :value="3">3 列</el-radio-button>
             <el-radio-button :value="4">4 列</el-radio-button>
             <el-radio-button :value="5">5 列</el-radio-button>
@@ -334,46 +345,51 @@ async function buildVpk() {
       </el-row>
     </el-card>
 
-    <el-card class="mb">
+    <el-card class="mb addon-card">
       <template #header>Addon 信息</template>
-      <el-form label-width="80px">
-        <el-row :gutter="12">
-          <!-- 左：头图 -->
-          <el-col :span="3">
+      <el-form
+          :label-width="isNarrow ? 'auto' : '80px'"
+          :label-position="isNarrow ? 'top' : 'right'"
+      >
+        <el-row :gutter="24" align="middle">
+          <!-- 左侧：头图 -->
+          <el-col :xs="24" :sm="6" :md="4">
             <div class="addon-image-col">
-              <ImageSlot
-                  :url="addonImageSlot.url"
-                  empty-text=""
-                  aspect="1 / 1"
-                  :click-to-preview="false"
-                  @upload="handleAddonImageUpload"
-                  @clear="clearAddonImage"
-              />
-              <p class="addon-image-hint">Mod 头图，128×128</p>
+              <div class="addon-image-box">
+                <ImageSlot
+                    :url="addonImageSlot.url"
+                    empty-text=""
+                    aspect="1 / 1"
+                    :click-to-preview="false"
+                    @upload="handleAddonImageUpload"
+                    @clear="clearAddonImage"
+                />
+              </div>
+              <p class="addon-image-hint">Mod 头图<br />128×128</p>
             </div>
           </el-col>
 
-          <!-- 右：表单 -->
-          <el-col :span="21">
-            <el-row :gutter="12">
-              <el-col :span="12">
+          <!-- 右侧：表单 -->
+          <el-col :xs="24" :sm="18" :md="20">
+            <el-row :gutter="16">
+              <el-col :xs="24" :sm="12">
                 <el-form-item label="标题">
-                  <el-input v-model="addonTitle"/>
+                  <el-input v-model="addonTitle" />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :sm="12">
                 <el-form-item label="作者">
-                  <el-input v-model="addonAuthor"/>
+                  <el-input v-model="addonAuthor" />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :sm="12">
                 <el-form-item label="描述">
-                  <el-input v-model="addonDescription"/>
+                  <el-input v-model="addonDescription" />
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :sm="12">
                 <el-form-item label="文件名">
-                  <el-input v-model="vpkName"/>
+                  <el-input v-model="vpkName" />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -382,7 +398,7 @@ async function buildVpk() {
       </el-form>
     </el-card>
 
-    <div class="center">
+    <div class="center" :class="{ narrow: isNarrow }">
       <el-button
           type="default"
           size="large"
@@ -406,13 +422,13 @@ async function buildVpk() {
     <el-dialog
         v-model="previewVisible"
         :title="previewTitle"
-        width="min(80vw, 1200px)"
+        :width="isNarrow ? '92%' : 'min(80vw, 1200px)'"
         align-center
         class="preview-dialog"
         @closed="onDialogClosed"
     >
       <div class="preview-dialog-body">
-        <img v-if="previewImage" :src="previewImage" alt="预览"/>
+        <img v-if="previewImage" :src="previewImage" alt="预览" />
       </div>
       <template #footer>
         <div class="dialog-footer">
@@ -429,6 +445,7 @@ async function buildVpk() {
       </template>
     </el-dialog>
   </div>
+  <Footer />
 </template>
 
 <style scoped>
@@ -471,18 +488,20 @@ async function buildVpk() {
   gap: 14px;
 }
 
+/* 修复断点：列数选择器在生效范围内才显示 */
 @media (max-width: 1024px) {
+  .columns-selector {
+    display: none;
+  }
   .poster-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-
 @media (max-width: 768px) {
   .poster-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-
 @media (max-width: 560px) {
   .poster-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -510,10 +529,37 @@ async function buildVpk() {
   margin: 24px 0;
 }
 
+/* 小屏按钮堆叠 */
+.center.narrow {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.center.narrow :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+/* ---------- Addon 信息区域 ---------- */
+.addon-image-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+/* 限制头图的最大宽度，防止在宽屏下被过分拉伸 */
+.addon-image-box {
+  width: 100%;
+  max-width: 110px;
+}
+
 .addon-image-hint {
-  margin: 0 0 6px;
-  font-size: 13px;
-  color: #4b5563;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #9ca3af;
+  text-align: center;
+  line-height: 1.4;
 }
 
 /* 预览对话框 */
@@ -539,5 +585,54 @@ async function buildVpk() {
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
+}
+
+/* ==================== 移动端适配 ==================== */
+@media (max-width: 560px) {
+  .app {
+    padding: 12px;
+  }
+
+  h1 {
+    font-size: 18px;
+    margin: 8px 0 16px;
+    line-height: 1.3;
+  }
+
+  .app :deep(.el-card__body) {
+    padding: 12px;
+  }
+  .app :deep(.el-card__header) {
+    padding: 10px 12px;
+  }
+
+  .row-right {
+    width: 100%;
+  }
+  .row-right :deep(.el-button) {
+    flex: 1;
+  }
+  .row-right :deep(.el-tag) {
+    width: 100%;
+    text-align: center;
+  }
+
+  /* 小屏时头图居中展示 */
+  .addon-image-col {
+    margin-bottom: 16px;
+  }
+
+  /* 表单 label 置顶后，item 间距适当加大 */
+  .app :deep(.el-form-item) {
+    margin-bottom: 14px;
+  }
+
+  .slot-label {
+    font-size: 12px;
+  }
+
+  .dialog-footer {
+    flex-wrap: wrap;
+  }
 }
 </style>
