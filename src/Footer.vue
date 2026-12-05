@@ -1,10 +1,10 @@
 <template>
   <footer class="footer">
-    <span>Total Page View <b id="busuanzi_site_pv">—</b></span>
+    <span>Total Page View <b id="vercount_value_page_pv">—</b></span>
     <span class="sep">·</span>
-    <span>Total Visits <b id="busuanzi_today_pv">—</b></span>
+    <span>Total Visits <b id="vercount_value_site_pv">—</b></span>
     <span class="sep">·</span>
-    <span>Site Total Visitors <b id="busuanzi_site_uv">—</b></span>
+    <span>Site Total Visitors <b id="vercount_value_site_uv">—</b></span>
   </footer>
 </template>
 
